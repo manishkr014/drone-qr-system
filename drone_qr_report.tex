@@ -1,0 +1,681 @@
+\documentclass[12pt,a4paper]{article}
+
+% ─── Packages ───────────────────────────────────────────────────────────────
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{parskip}
+\usepackage{setspace}
+\onehalfspacing
+
+% ─── Hyperref Setup ──────────────────────────────────────────────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    urlcolor=blue!70!black,
+    citecolor=red!70!black,
+    pdftitle={Drone QR System – Project Report},
+    pdfauthor={Wingspann Global Pvt Ltd},
+}
+
+% ─── Header / Footer ─────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Drone QR Compliance System}
+\lhead{Wingspann Global Pvt Ltd}
+\cfoot{\thepage}
+
+% ─── Code Listing Style ──────────────────────────────────────────────────────
+\definecolor{codebg}{rgb}{0.95,0.95,0.95}
+\definecolor{codekey}{rgb}{0.0,0.35,0.65}
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{codekey}\bfseries,
+    commentstyle=\color{gray},
+    stringstyle=\color{orange!80!black},
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!40},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=8pt,
+    tabsize=2,
+    showstringspaces=false,
+    captionpos=b,
+}
+
+% ─── Title Setup ─────────────────────────────────────────────────────────────
+\title{
+    \vspace{-1cm}
+    {\LARGE \textbf{Drone QR Compliance Management System}} \\[0.5em]
+    {\large A Full-Stack Enterprise UAV Registry Platform} \\[0.5em]
+    {\normalsize Technical Project Report}
+}
+\author{
+    \textbf{Wingspann Global Pvt Ltd} \\
+    UAV \& Space Systems Division \\
+    \texttt{drone-qr-system v1.0}
+}
+\date{March 2026}
+
+% ─── Document ────────────────────────────────────────────────────────────────
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+This report presents a comprehensive overview of the \textbf{Drone QR Compliance Management System}, developed for \textit{Wingspann Global Pvt Ltd}. The system addresses the growing need for real-time, verifiable UAV (Unmanned Aerial Vehicle) compliance data as mandated by India's Directorate General of Civil Aviation (DGCA). The platform features a full-stack web application comprising a Node.js/Express REST API backend connected to a PostgreSQL database, and a React/Vite frontend. Core capabilities include automated UID and QR code generation per drone, public QR-scan landing pages, role-based admin dashboards, pilot registry management, flight permission tracking, flight data recorder (FDR) analytics, and a structured incident reporting and resolution workflow. The system enables any person—without login—to scan a QR code affixed to a physical drone and instantly verify its registration, compliance status, active DGCA permission, and assigned pilot details. All administrative actions are immutably logged in an audit trail.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+% ════════════════════════════════════════════════════════════════════════════
+
+The rapid proliferation of Unmanned Aerial Vehicles (UAVs) in commercial, agricultural, industrial, and recreational sectors has created significant regulatory challenges. Authorities such as India's DGCA require every drone to carry a Unique Identification Number (UIN) and maintain verifiable compliance records accessible to law enforcement, airport operators, and the general public.
+
+Traditional paper-based or siloed digital registries are inadequate for real-time field verification. There is no standard mechanism for a ground inspector to instantly retrieve a drone's compliance history, assigned pilot, or active flight permission simply by scanning a physical marking on the drone.
+
+The \textbf{Drone QR Compliance Management System} solves this by:
+\begin{enumerate}
+    \item Assigning each drone a cryptographically unique identifier (UID) at the time of manufacture.
+    \item Generating a QR code that encodes a public URL pointing to the drone's compliance page.
+    \item Providing an admin portal for drone creation, pilot assignment, compliance verification, permission management, FDR analytics, and incident resolution.
+    \item Enabling \textit{anyone} with a smartphone to scan the drone's QR code and view its full compliance record—no login required.
+\end{enumerate}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Aim and Objectives}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{Primary Aim}
+To design and implement a secure, scalable, and standards-compliant drone registration and compliance verification platform that bridges physical UAV identification with digital regulatory data.
+
+\subsection{Specific Objectives}
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Automated UID Generation:} Generate collision-resistant enterprise UIDs in the format \texttt{IN-\{MODEL\}-\{BATCH\}-\{YEAR\}-\{HEX\}} at drone registration time.
+    \item \textbf{QR Code Infrastructure:} Automatically produce and persist a QR code PNG for every registered drone, encoding a publicly accessible verification URL.
+    \item \textbf{DGCA-Aligned Data Model:} Store all mandatory fields specified by DGCA including UIN, UAS class, category, sub-category, all-up weight, owner details, and registry status.
+    \item \textbf{Role-Based Access Control (RBAC):} Enforce fine-grained permissions across roles: \texttt{superadmin}, \texttt{compliance\_manager}, \texttt{quality\_manager}, and \texttt{auditor}.
+    \item \textbf{Public Compliance Page:} Expose a publicly accessible page (no authentication) for QR-scan verification showing drone info, DGCA data, active flight permission, and pilot details.
+    \item \textbf{Incident Lifecycle Management:} Implement a state machine for incidents: \textit{open} $\to$ \textit{under\_investigation} $\to$ \textit{resolved} $\to$ \textit{closed}.
+    \item \textbf{Flight Data Analytics:} Analyse FDR logs to compute metrics including total flights, distance, altitude, speed, crash rate, geofence breaches, and battery usage.
+    \item \textbf{Immutable Audit Trail:} Record all privileged admin actions in an append-only audit log.
+    \item \textbf{LAN Accessibility:} Ensure QR codes and API calls work from smartphones on the same local WiFi network without manual reconfiguration.
+\end{enumerate}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{System Architecture}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{High-Level Architecture}
+
+The system follows a classic three-tier architecture:
+
+\begin{center}
+\begin{tikzpicture}[
+    box/.style={draw, rounded corners, fill=blue!8, minimum width=3.5cm, minimum height=1cm, align=center, font=\small},
+    arr/.style={->, thick, gray}
+]
+\node[box, fill=green!10] (fe) at (0,0) {Frontend\\React + Vite\\(Port 5173)};
+\node[box, fill=blue!10] (be) at (5,0) {Backend\\Express.js\\(Port 3000)};
+\node[box, fill=orange!10] (db) at (10,0) {Database\\PostgreSQL\\(Port 5432)};
+\draw[arr] (fe) -- node[above,font=\tiny]{HTTP/REST} (be);
+\draw[arr] (be) -- node[above,font=\tiny]{pg Pool} (db);
+\draw[arr] (db) -- (be);
+\draw[arr] (be) -- (fe);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Directory Structure}
+
+\begin{lstlisting}[language=bash, caption={Project Directory Layout}]
+drone-qr-system/
+├── backend/
+│   ├── src/
+│   │   ├── app.js          # Express app + route mounting
+│   │   ├── server.js       # HTTP server (binds 0.0.0.0:3000)
+│   │   ├── db.js           # PostgreSQL connection pool
+│   │   ├── controllers/    # Business logic (8 controllers)
+│   │   ├── routes/         # API route definitions (14 files)
+│   │   ├── middleware/     # authMiddleware, roleMiddleware
+│   │   └── utils/          # qrGenerator, uidGenerator, auditLogger
+│   └── uploads/
+│       ├── qr/             # Generated QR PNG files
+│       └── permissions/    # Uploaded DGCA documents
+│
+└── frontend/
+    └── src/
+        ├── App.jsx          # Router (public + protected routes)
+        ├── api/axios.js     # Axios instance with JWT interceptor
+        ├── pages/           # 12 page components
+        ├── layout/          # AdminLayout (sidebar wrapper)
+        └── utils/           # ProtectedRoute guard
+\end{lstlisting}
+
+\subsection{Technology Stack}
+
+\begin{longtable}{>{\bfseries}p{3.5cm} p{5cm} p{5cm}}
+\toprule
+Layer & Technology & Purpose \\
+\midrule
+\endhead
+Frontend Framework & React 18 + Vite & SPA with fast HMR builds \\
+Styling & Tailwind CSS & Utility-first responsive design \\
+Routing & React Router v6 & Client-side navigation + guards \\
+HTTP Client & Axios & JWT auto-attach interceptor \\
+Charts & Recharts & Pie \& Line charts \\
+3D Visualization & React-Plotly.js & Animated 3D flight path \\
+Backend Framework & Node.js + Express.js & REST API server \\
+Database & PostgreSQL 14+ & Relational data with ACID guarantees \\
+DB Driver & node-postgres (pg) & Connection pooling \\
+Authentication & jsonwebtoken (JWT) & Stateless token auth (2h expiry) \\
+Password Security & bcryptjs & Salted password hashing \\
+File Upload & Multer & Multipart form handling \\
+QR Generation & qrcode (npm) & PNG QR file generation \\
+UID Generation & Node.js crypto & Cryptographically random hex suffix \\
+\bottomrule
+\end{longtable}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Database Schema}
+% ════════════════════════════════════════════════════════════════════════════
+
+The system uses 10 relational tables in PostgreSQL:
+
+\begin{longtable}{>{\bfseries}p{3.8cm} p{9.5cm}}
+\toprule
+Table & Description \\
+\midrule
+\endhead
+\texttt{drones} & Core registry: uid, serial\_number, model\_name, manufacture\_date, production\_batch, firmware\_version, config\_version, pilot\_id (FK), qr\_image\_path, uin, uas\_model\_name, uas\_class, category, sub\_category, all\_up\_weight, dgca fields, compliance\_status, status, is\_deleted, created\_at, updated\_at \\
+\texttt{remote\_pilots} & name, gender, state, rpc\_number, issued\_by, issued\_on, status \\
+\texttt{flight\_permissions} & drone\_id (FK), permission\_reference, valid\_from, valid\_until, document\_path, status \\
+\texttt{incidents} & drone\_id (FK), reported\_by, description, severity, status, investigator\_id, root\_cause, corrective\_action, resolution\_notes, resolved\_at, closed\_at \\
+\texttt{audit\_logs} & user\_id, username, role, action, entity\_type, entity\_id, metadata (JSONB), ip\_address, created\_at \\
+\texttt{fdr\_logs} & drone\_id (FK), flight\_start, flight\_end, max\_altitude, max\_speed, total\_distance, crash\_detected, geofence\_breach, battery\_start, battery\_end \\
+\texttt{firmware} & version, hash\_signature, release\_date, created\_at \\
+\texttt{drone\_config} & drone\_id (FK), firmware\_id (FK), config\_hash (SHA-256), parameters\_json (JSONB) \\
+\texttt{users} & username, password\_hash (bcrypt), role\_id (FK), is\_active, is\_deleted \\
+\texttt{roles} & name (superadmin, compliance\_manager, quality\_manager, auditor) \\
+\bottomrule
+\end{longtable}
+
+Key relationships:
+\begin{itemize}
+    \item \texttt{drones.pilot\_id} $\to$ \texttt{remote\_pilots.id} (optional FK)
+    \item \texttt{flight\_permissions.drone\_id} $\to$ \texttt{drones.id}
+    \item \texttt{incidents.drone\_id} $\to$ \texttt{drones.id}
+    \item \texttt{fdr\_logs.drone\_id} $\to$ \texttt{drones.id}
+    \item \texttt{drone\_config.firmware\_id} $\to$ \texttt{firmware.id}
+    \item \texttt{users.role\_id} $\to$ \texttt{roles.id}
+\end{itemize}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Methodology}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{Development Methodology}
+
+The project was developed using an \textbf{iterative, feature-driven} approach. Each feature module was designed, implemented, and tested independently before integration, following these phases:
+
+\begin{enumerate}
+    \item \textbf{Requirements Analysis:} Mapping DGCA compliance requirements to database fields and API endpoints.
+    \item \textbf{Database Design:} Designing normalized relational schema with appropriate foreign keys, indexes, and soft-delete patterns.
+    \item \textbf{Backend API Development:} Building RESTful endpoints with layered middleware (auth $\to$ role check $\to$ controller logic $\to$ audit log).
+    \item \textbf{Frontend Development:} Building React pages consuming the API, with JWT stored in localStorage and dynamically attached to every request.
+    \item \textbf{Integration \& Testing:} End-to-end testing using HTTP client files (\texttt{test.http}, \texttt{public-test.http}), verifying QR scanning from mobile devices.
+    \item \textbf{Network Optimization:} Ensuring the system works on LAN for mobile QR scanning by binding the server to \texttt{0.0.0.0} and embedding the WiFi IP into generated QR codes.
+\end{enumerate}
+
+\subsection{UID Generation Algorithm}
+
+Each drone is assigned a Unique Identifier using the enterprise format:
+
+\[
+\text{UID} = \texttt{IN-} \underbrace{\text{MODEL}}_{\text{uppercase}} \texttt{-} \underbrace{\text{BATCH}}_{\text{uppercase}} \texttt{-} \underbrace{\text{YEAR}}_{\text{4 digits}} \texttt{-} \underbrace{\text{RANDOMHEX}}_{\text{8 hex chars (crypto)}}
+\]
+
+\textbf{Example:} \texttt{IN-X4-B01-2026-AB92F8D1}
+
+The random suffix is generated using Node.js \texttt{crypto.randomBytes(4)} which produces 4 cryptographically random bytes, rendered as 8 uppercase hexadecimal characters. This gives $16^8 = 4{,}294{,}967{,}296$ possible values, making collisions effectively impossible.
+
+\subsection{QR Code Generation Algorithm}
+
+\begin{lstlisting}[language=JavaScript, caption={QR Code Generation – qrGenerator.js}]
+async function generateQRCode(uid) {
+  const uploadDir = path.join(__dirname, '../../uploads/qr');
+  fs.mkdirSync(uploadDir, { recursive: true });
+
+  const filePath = path.join(uploadDir, `${uid}.png`);
+
+  // Use FRONTEND_URL env var OR auto-detect LAN IP
+  const frontendBase = process.env.FRONTEND_URL
+    || `http://${getLocalIP()}:5173`;
+  const qrURL = `${frontendBase}/uav/${uid}`;
+
+  await QRCode.toFile(filePath, qrURL);
+  return `uploads/qr/${uid}.png`;
+}
+\end{lstlisting}
+
+The function auto-detects the machine's LAN IP via \texttt{os.networkInterfaces()}, ensuring QR codes are scannable from any device on the same WiFi network without manual configuration.
+
+\subsection{Authentication and Authorization Design}
+
+The system uses a stateless JWT-based authentication scheme:
+
+\begin{enumerate}
+    \item Client sends \texttt{POST /auth/login} with \texttt{\{username, password\}}.
+    \item Backend queries \texttt{users} table, checks \texttt{is\_active} and \texttt{is\_deleted}.
+    \item \texttt{bcrypt.compare()} verifies the password against the stored hash.
+    \item On success, \texttt{jwt.sign(\{id, username, role\_id, role\}, SECRET, \{expiresIn: `2h`\})} generates a signed token.
+    \item Token is returned to the frontend and stored in \texttt{localStorage}.
+    \item Every subsequent API request attaches the token via an Axios request interceptor: \texttt{Authorization: Bearer <token>}.
+    \item Backend middleware \texttt{authenticateToken} verifies the token on every protected route.
+    \item \texttt{authorizeRoles(...roles)} checks \texttt{req.user.role} against the allowed roles for that specific endpoint.
+\end{enumerate}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{System Workflow and Flow of Control}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{Admin: Drone Registration Workflow}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.2cm,
+  block/.style={draw, rectangle, rounded corners, fill=blue!8, minimum width=6cm, minimum height=0.7cm, align=center, font=\small},
+  decision/.style={draw, diamond, fill=yellow!15, aspect=2.5, font=\small, align=center},
+  arr/.style={->, thick}
+]
+\node[block] (A) {Admin fills Create Drone form};
+\node[block, below of=A] (B) {POST /api/drones \textrightarrow\ authMiddleware};
+\node[decision, below of=B, yshift=-0.5cm] (C) {Token valid?};
+\node[block, below of=C, yshift=-0.5cm] (D) {authorizeRoles('superadmin')};
+\node[block, below of=D] (E) {Validate required fields};
+\node[block, below of=E] (F) {generateUID(model, batch, year)};
+\node[block, below of=F] (G) {generateQRCode(uid) → PNG saved};
+\node[block, below of=G] (H) {INSERT drones (23 fields)};
+\node[block, below of=H] (I) {logAudit(CREATE\_DRONE)};
+\node[block, below of=I] (J) {Return 201 with drone object};
+
+\draw[arr] (A) -- (B);
+\draw[arr] (B) -- (C);
+\draw[arr] (C) -- node[right,font=\tiny]{Yes} (D);
+\draw[arr] (D) -- (E);
+\draw[arr] (E) -- (F);
+\draw[arr] (F) -- (G);
+\draw[arr] (G) -- (H);
+\draw[arr] (H) -- (I);
+\draw[arr] (I) -- (J);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Public: QR Scan Verification Workflow}
+
+\begin{enumerate}
+    \item Ground inspector/public scans the QR code on a physical drone.
+    \item Browser navigates to \texttt{http://\{LAN\_IP\}:5173/uav/\{uid\}}.
+    \item React frontend renders \texttt{PublicUav} component and calls \texttt{GET /uav/\{uid\}} (no authentication required).
+    \item Backend queries \texttt{drones} table with \texttt{LEFT JOIN remote\_pilots} using \texttt{WHERE uid = \$1 AND is\_deleted = FALSE}.
+    \item Backend queries \texttt{flight\_permissions} for an active, currently-valid permission.
+    \item Response JSON is rendered: drone info, DGCA registry data, permission status, and pilot details.
+    \item User may optionally submit an incident report via \texttt{POST /uav/\{uid\}/incidents}.
+\end{enumerate}
+
+\subsection{Incident Management State Machine}
+
+Incidents follow a strict linear state machine:
+
+\[
+\texttt{open} \xrightarrow{\text{assign (PUT /assign)}} \texttt{under\_investigation} \xrightarrow{\text{resolve (PUT /resolve)}} \texttt{resolved} \xrightarrow{\text{close (PUT /close)}} \texttt{closed}
+\]
+
+Each transition is enforced in SQL using \texttt{WHERE id = \$1 AND status = '\{expected\_state\}'}, returning zero rows (and a 400 error) if the incident is not in the expected prior state. This prevents out-of-order state transitions at the database level.
+
+\subsection{Pilot Assignment Workflow}
+
+\begin{enumerate}
+    \item Admin clicks \textit{Assign Pilot} on a drone row in \texttt{AdminDrones}.
+    \item Modal opens with two modes: \textbf{Select Existing Pilot} or \textbf{Register New Pilot}.
+    \item In "new" mode, the frontend first calls \texttt{POST /api/pilots} to register the pilot, receives the new pilot's \texttt{id}.
+    \item Then calls \texttt{PUT /api/drones/\{id\}/assign-pilot} with the pilot ID.
+    \item Backend validates pilot exists and is active before updating the \texttt{drones} table.
+    \item An audit log entry is created with action \texttt{ASSIGN\_PILOT}.
+\end{enumerate}
+
+\subsection{FDR Analytics Flow}
+
+\begin{enumerate}
+    \item Admin navigates to \texttt{/admin/drone-analytics}.
+    \item Frontend loads all drones via \texttt{GET /api/drones?limit=1000}.
+    \item On drone selection, calls \texttt{GET /api/analytics/drone/\{id\}}.
+    \item Backend executes a single optimized SQL query against \texttt{fdr\_logs}:
+\end{enumerate}
+
+\begin{lstlisting}[language=SQL, caption={FDR Analytics Query}]
+SELECT
+  COALESCE(COUNT(*), 0)                             AS total_flights,
+  COALESCE(SUM(total_distance), 0)                  AS total_distance,
+  COALESCE(AVG(max_altitude), 0)                    AS avg_altitude,
+  COALESCE(AVG(max_speed), 0)                       AS avg_speed,
+  COALESCE(SUM(CASE WHEN crash_detected THEN 1 ELSE 0 END), 0) AS crashes,
+  COALESCE(SUM(CASE WHEN geofence_breach THEN 1 ELSE 0 END), 0) AS geofence_breaches,
+  COALESCE(AVG(battery_start - battery_end), 0)    AS battery_avg_usage
+FROM fdr_logs
+WHERE drone_id = $1;
+\end{lstlisting}
+
+\begin{enumerate}[resume]
+    \item Results are rendered as: stat cards, Recharts Pie chart (normal vs crashed flights), Recharts Line chart (battery), and a Plotly.js 3D animated flight path.
+\end{enumerate}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Backend API Reference}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{Authentication}
+\begin{longtable}{p{1.2cm} p{4cm} p{1.5cm} p{6.5cm}}
+\toprule
+Method & Endpoint & Auth & Description \\
+\midrule
+\endhead
+POST & \texttt{/auth/login} & None & Authenticate user, return JWT \\
+\bottomrule
+\end{longtable}
+
+\subsection{Drone Management (\texttt{/api/drones})}
+\begin{longtable}{p{1.2cm} p{5.5cm} p{1.5cm} p{5.5cm}}
+\toprule
+Method & Endpoint & Auth & Description \\
+\midrule
+\endhead
+POST & \texttt{/api/drones} & superadmin & Create drone; auto-generates UID and QR \\
+GET & \texttt{/api/drones} & All & List drones (paginated, searchable, filterable) \\
+PUT & \texttt{/api/drones/:id/assign-pilot} & superadmin & Assign certified pilot to drone \\
+PUT & \texttt{/api/drones/:id/verify} & superadmin & Mark compliance as verified \\
+PUT & \texttt{/api/drones/:id/delete} & superadmin & Soft-delete drone \\
+GET & \texttt{/api/drones/:id/qr} & All & Download QR code PNG \\
+\bottomrule
+\end{longtable}
+
+\subsection{Pilot, Permissions, Incidents}
+\begin{longtable}{p{1.2cm} p{5.5cm} p{2.5cm} p{4.5cm}}
+\toprule
+Method & Endpoint & Role & Description \\
+\midrule
+\endhead
+GET & \texttt{/api/pilots} & All & List registered pilots \\
+POST & \texttt{/api/pilots} & All (auth) & Register new pilot \\
+POST & \texttt{/api/permissions} & superadmin & Upload permission document \\
+GET & \texttt{/api/permissions/:drone\_id} & All (auth) & Get drone's permissions \\
+GET & \texttt{/api/incidents} & superadmin, quality\_manager & All incidents \\
+PUT & \texttt{/api/incidents/:id/assign} & superadmin, quality\_manager & Start investigation \\
+PUT & \texttt{/api/incidents/:id/resolve} & superadmin, quality\_manager & Provide resolution \\
+PUT & \texttt{/api/incidents/:id/close} & superadmin, quality\_manager & Close incident \\
+\bottomrule
+\end{longtable}
+
+\subsection{Analytics and Supporting Routes}
+\begin{longtable}{p{1.2cm} p{6cm} p{6.5cm}}
+\toprule
+Method & Endpoint & Description \\
+\midrule
+\endhead
+GET & \texttt{/api/analytics} & Summary stats (drones, incidents, pilots) \\
+GET & \texttt{/api/analytics/drone/:id} & Per-drone FDR analytics \\
+GET & \texttt{/api/dashboard/analytics} & Full dashboard metrics + recent data \\
+GET & \texttt{/api/dashboard/compliance} & Compliance distribution + permissions \\
+GET & \texttt{/api/audit-logs} & Paginated, filterable audit trail \\
+GET & \texttt{/api/fdr/drone/:id} & FDR logs by drone \\
+POST & \texttt{/api/firmware} & Create firmware version \\
+GET & \texttt{/api/firmware} & List all firmware \\
+POST & \texttt{/api/drone-config} & Assign firmware to drone \\
+GET & \texttt{/uav/:uid} & \textbf{Public} – QR scan drone info \\
+POST & \texttt{/uav/:uid/incidents} & \textbf{Public} – Report incident \\
+\bottomrule
+\end{longtable}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Frontend Architecture}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{Routing Structure}
+
+\begin{lstlisting}[language=JavaScript, caption={App.jsx Route Structure}]
+<BrowserRouter>
+  <Routes>
+    {/* Public */}
+    <Route path="/" element={<Login />} />
+    <Route path="/uav/:uid" element={<PublicUav />} />
+
+    {/* Protected Admin Area */}
+    <Route path="/admin" element={
+      <ProtectedRoute><AdminLayout /></ProtectedRoute>
+    }>
+      <Route path="dashboard"        element={<Dashboard />} />
+      <Route path="drones"           element={<AdminDrones />} />
+      <Route path="create-drone"     element={<CreateDrone />} />
+      <Route path="pilots"           element={<AdminPilots />} />
+      <Route path="permissions"      element={<AdminPermissions />} />
+      <Route path="incidents"        element={<IncidentPage />} />
+      <Route path="fdr"              element={<AdminFDR />} />
+      <Route path="drone-analytics"  element={<DroneAnalytics />} />
+      <Route path="audit-logs"       element={<AdminAuditLogs />} />
+    </Route>
+  </Routes>
+</BrowserRouter>
+\end{lstlisting}
+
+\subsection{Axios Configuration}
+
+A central Axios instance dynamically determines the API base URL:
+
+\begin{lstlisting}[language=JavaScript, caption={api/axios.js – Dynamic Base URL}]
+// Uses the same hostname as the browser — works on LAN without config
+const API_BASE = import.meta.env.VITE_API_URL
+  || `http://${window.location.hostname}:3000`;
+
+const api = axios.create({ baseURL: API_BASE });
+
+// Auto-attach JWT to every request
+api.interceptors.request.use(config => {
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+\end{lstlisting}
+
+\subsection{Page Descriptions}
+
+\begin{longtable}{>{\bfseries}p{4.5cm} p{9cm}}
+\toprule
+Page / Route & Functionality \\
+\midrule
+\endhead
+Login \texttt{(/)} & Username/password form; calls \texttt{POST /auth/login}; stores JWT; redirects to dashboard \\
+PublicUav \texttt{(/uav/:uid)} & No auth required; displays drone compliance, DGCA data, permission, pilot; incident report form \\
+Dashboard \texttt{(.../dashboard)} & 4 stat cards: Total Drones, Active Drones, Incidents, Active Pilots \\
+AdminDrones \texttt{(.../drones)} & Paginated table with UID/UIN search, compliance filter, role-gated actions: assign pilot, verify, delete, QR download \\
+CreateDrone \texttt{(.../create-drone)} & Full 3-section form: manufacturing fields + DGCA registration + compliance fields \\
+AdminPilots \texttt{(.../pilots)} & Pilot table with inline registration form \\
+AdminPermissions \texttt{(.../permissions)} & Upload DGCA permission PDFs via Multer; view permission validity \\
+IncidentPage \texttt{(.../incidents)} & Card-based incident list; state machine action buttons per incident status \\
+AdminFDR \texttt{(.../fdr)} & FDR log viewer with per-flight telemetry \\
+DroneAnalytics \texttt{(.../drone-analytics)} & Drone selector; stat cards; Recharts Pie + Line charts; Plotly 3D animated path \\
+AdminAuditLogs \texttt{(.../audit-logs)} & Filterable paginated audit trail table \\
+\bottomrule
+\end{longtable}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Security Design}
+% ════════════════════════════════════════════════════════════════════════════
+
+\begin{longtable}{>{\bfseries}p{4.5cm} p{9cm}}
+\toprule
+Mechanism & Implementation \\
+\midrule
+\endhead
+Password Storage & bcryptjs salted hash; plaintext never stored \\
+Session Tokens & JWT (HS256), signed with \texttt{JWT\_SECRET}, 2-hour expiry \\
+Token Transmission & \texttt{Authorization: Bearer} header only (not cookies) \\
+Route Protection & \texttt{authenticateToken} middleware on every non-public route \\
+Role Enforcement & \texttt{authorizeRoles(...roles)} per individual endpoint \\
+Frontend Guard & \texttt{ProtectedRoute}: redirects to \texttt{/} if no token in localStorage \\
+UI Role Gating & JWT payload decoded client-side; role-specific buttons conditionally rendered \\
+Soft Deletes & Drones use \texttt{is\_deleted = TRUE + status = 'inactive'}, never hard deleted \\
+Immutable Audit & \texttt{audit\_logs} table; INSERT only; no UPDATE or DELETE \\
+SQL Injection & All queries use parameterized (\texttt{\$1, \$2, ...}) placeholders via \texttt{pg} \\
+File Upload Safety & Multer restricts to \texttt{uploads/permissions/} directory \\
+\bottomrule
+\end{longtable}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Audit Logging System}
+% ════════════════════════════════════════════════════════════════════════════
+
+Every privileged write operation triggers the \texttt{logAudit} utility:
+
+\begin{lstlisting}[language=JavaScript, caption={Audit Logger – utils/auditLogger.js}]
+async function logAudit({ user, action, entityType, entityId,
+                          metadata, ip }) {
+  await pool.query(
+    `INSERT INTO audit_logs
+     (user_id, username, role, action, entity_type,
+      entity_id, metadata, ip_address, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())`,
+    [user.id, user.username, user.role, action,
+     entityType, entityId, JSON.stringify(metadata), ip]
+  );
+}
+\end{lstlisting}
+
+Logged events include:
+\begin{itemize}
+    \item \texttt{CREATE\_DRONE} – with uid, model, compliance status, pilot
+    \item \texttt{ASSIGN\_PILOT} – with pilot\_id and drone ID
+    \item \texttt{SOFT\_DELETE} – with resulting status
+    \item \texttt{VERIFY\_COMPLIANCE} – with new compliance\_status
+\end{itemize}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{LAN and Network Design}
+% ════════════════════════════════════════════════════════════════════════════
+
+A critical non-functional requirement is that \textbf{QR codes must be scannable from smartphones} without any manual reconfiguration. The following design decisions achieve this:
+
+\begin{enumerate}
+    \item \textbf{Server Binding:} \texttt{server.js} binds to \texttt{0.0.0.0:3000}, accepting connections from all network interfaces.
+    \item \textbf{LAN IP Detection:} \texttt{qrGenerator.js} calls \texttt{os.networkInterfaces()} at runtime to detect the machine's current WiFi IPv4 address, embedding it in the QR URL.
+    \item \textbf{Environment Override:} \texttt{FRONTEND\_URL} in \texttt{.env} can override the auto-detected IP for stable deployments.
+    \item \textbf{Dynamic Axios Base:} Frontend uses \texttt{window.location.hostname} so if the admin accesses the dashboard via LAN IP, all API calls also target that same IP.
+    \item \textbf{CORS:} Express CORS middleware enabled globally, allowing cross-origin requests from the frontend dev server.
+\end{enumerate}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Outcomes and Results}
+% ════════════════════════════════════════════════════════════════════════════
+
+\subsection{Functional Outcomes}
+
+\begin{enumerate}
+    \item \textbf{Drone Registry:} A fully operational DGCA-aligned drone registration system supporting 23 data fields per drone, with automated UID and QR generation.
+    \item \textbf{Public QR Verification:} Any person can scan a QR-coded drone with a smartphone and instantly view compliance data — no app, no login, and no manual lookup required.
+    \item \textbf{Incident Management:} End-to-end incident lifecycle from public report through structured investigation to administrative closure, with state enforcement at the database level.
+    \item \textbf{Flight Analytics:} Per-drone flight performance analytics including crash rate, geofence breach rate, altitude profile, speed metrics, and an interactive 3D path simulation.
+    \item \textbf{Security:} Role-based access control enforced at both API and UI levels, with bcrypt password hashing, JWT authentication, and an immutable audit log for every privileged action.
+    \item \textbf{Firmware Integrity:} SHA-256 \texttt{config\_hash} automatically generated when assigning firmware to a drone, enabling tamper detection.
+    \item \textbf{Pilot Registry:} Certified Remote Pilot Certificate (RPC) holders can be registered with full DGCA-mandated metadata and seamlessly linked to drones.
+\end{enumerate}
+
+\subsection{Non-Functional Outcomes}
+
+\begin{itemize}
+    \item \textbf{LAN Accessibility:} System tested successfully for QR scanning from Android and iOS devices on the same WiFi network.
+    \item \textbf{Scalability:} Drone listing endpoint supports pagination up to 100 records per page with indexed database queries.
+    \item \textbf{Maintainability:} Clear separation of concerns: controllers handle logic, routes define API surface, middleware handles cross-cutting concerns.
+    \item \textbf{Extensibility:} Firmware and drone configuration modules are designed for future CI/CD pipeline integration.
+\end{itemize}
+
+% ════════════════════════════════════════════════════════════════════════════
+\section{Conclusion}
+% ════════════════════════════════════════════════════════════════════════════
+
+The Drone QR Compliance Management System successfully demonstrates how modern full-stack web technologies can address real regulatory challenges in the UAV industry. By combining automated QR code generation, a DGCA-aligned data model, role-based access control, and public-facing verification pages, the system provides a production-ready foundation for enterprise drone fleet management.
+
+The architecture is modular and extensible: future enhancements could include real-time telemetry ingestion, automated DGCA API integration, mobile app support, geospatial flight path storage using PostGIS, and container-based deployment via Docker and Kubernetes.
+
+The project demonstrates practical proficiency in full-stack development, database design, security engineering, REST API design, and regulatory technology (RegTech) application.
+
+% ════════════════════════════════════════════════════════════════════════════
+\section*{References}
+\addcontentsline{toc}{section}{References}
+% ════════════════════════════════════════════════════════════════════════════
+
+\begin{enumerate}
+    \item Directorate General of Civil Aviation (DGCA), India. \textit{Drone Rules, 2021}. Ministry of Civil Aviation, Government of India. \url{https://dgca.gov.in/digigov-portal/}
+
+    \item DGCA. \textit{UAS Traffic Management (UTM) Policy 1.0}. 2021. Available at: \url{https://dgca.gov.in}
+
+    \item React Documentation. \textit{React — A JavaScript library for building user interfaces}. Meta Platforms Inc. \url{https://react.dev}
+
+    \item Vite. \textit{Vite: Next Generation Frontend Tooling}. \url{https://vitejs.dev}
+
+    \item Express.js. \textit{Express – Fast, unopinionated, minimalist web framework for Node.js}. \url{https://expressjs.com}
+
+    \item node-postgres (pg). \textit{PostgreSQL client for Node.js}. \url{https://node-postgres.com}
+
+    \item jsonwebtoken. \textit{JSON Web Token implementation for Node.js}. \url{https://github.com/auth0/node-jsonwebtoken}
+
+    \item bcryptjs. \textit{bcrypt in JavaScript}. \url{https://www.npmjs.com/package/bcryptjs}
+
+    \item qrcode (npm). \textit{QR code generator}. \url{https://www.npmjs.com/package/qrcode}
+
+    \item Recharts. \textit{A composable charting library built on React components}. \url{https://recharts.org}
+
+    \item Plotly.js. \textit{Open-source JavaScript charting library}. Plotly Technologies Inc. \url{https://plotly.com/javascript/}
+
+    \item Tailwind CSS. \textit{A utility-first CSS framework}. \url{https://tailwindcss.com}
+
+    \item Multer. \textit{Node.js middleware for handling multipart/form-data}. \url{https://www.npmjs.com/package/multer}
+
+    \item Node.js. \textit{Node.js – a JavaScript runtime built on Chrome's V8 JavaScript engine}. \url{https://nodejs.org}
+
+    \item PostgreSQL Global Development Group. \textit{PostgreSQL 14 Documentation}. \url{https://www.postgresql.org/docs/14/}
+
+    \item OWASP Foundation. \textit{OWASP Top Ten – Web Application Security Risks}. 2021. \url{https://owasp.org/Top10/}
+
+    \item JSON Web Tokens (JWT). \textit{RFC 7519 — JSON Web Token}. Internet Engineering Task Force. \url{https://datatracker.ietf.org/doc/html/rfc7519}
+
+    \item National Aeronautics Association. \textit{Unmanned Aircraft Systems: Identification and Tracking}. 2020.
+
+    \item ISO/IEC 18004:2015. \textit{Information technology — Automatic identification and data capture techniques — QR Code bar code symbology specification}. International Organization for Standardization.
+\end{enumerate}
+
+\vfill
+\begin{center}
+\rule{0.5\linewidth}{0.4pt} \\[0.3em]
+{\small \textit{Document prepared by Wingspann Global Pvt Ltd | March 2026 | Version 1.0}}
+\end{center}
+
+\end{document}

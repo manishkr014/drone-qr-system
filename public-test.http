@@ -1,0 +1,13 @@
+POST http://localhost:3000/api/drones
+Content-Type: application/json
+
+{
+  "manufacturer_id": 1,
+  "model_name": "X4",
+  "manufacture_date": "2026-01-15"
+}
+
+@uid = {{registerDrone.response.body.uid}}
+
+### Test public QR resolve endpoint
+GET http://localhost:3000/uav/{{uid}}

@@ -1,0 +1,335 @@
+########################################
+# VARIABLES
+########################################
+
+@baseUrl = http://localhost:3000
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGUiOiJzdXBlcmFkbWluIiwiaWF0IjoxNzcxNjYzMTkyLCJleHAiOjE3NzE2NzAzOTJ9.dRTK5-YJ_BscTLkUlz20MmjAhzH0-l0S2gWE1boKDR4
+
+########################################
+# AUTHENTICATION
+########################################
+
+### Login Admin User (Username: admin, Password: Admin@123)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+########################################
+# BASIC FETCH
+########################################
+
+### Get All Drones (Default Pagination)
+GET {{baseUrl}}/api/drones
+Authorization: Bearer {{token}}
+
+########################################
+# PAGINATION TESTS
+########################################
+
+### Pagination - Page 1, Limit 10
+GET {{baseUrl}}/api/drones?page=1&limit=10
+Authorization: Bearer {{token}}
+
+### Pagination - Page 2, Limit 5
+GET {{baseUrl}}/api/drones?page=2&limit=5
+Authorization: Bearer {{token}}
+
+### Pagination - Page 3, Limit 20
+GET {{baseUrl}}/api/drones?page=3&limit=20
+Authorization: Bearer {{token}}
+
+### Pagination - Large Limit (Capped at 100)
+GET {{baseUrl}}/api/drones?page=1&limit=500
+Authorization: Bearer {{token}}
+
+########################################
+# SEARCH TESTS
+########################################
+
+### Search by UID
+GET {{baseUrl}}/api/drones?search=IN-DJI
+Authorization: Bearer {{token}}
+
+### Search by UIN
+GET {{baseUrl}}/api/drones?search=UIN-001
+Authorization: Bearer {{token}}
+
+### Search with Partial Match (Case-Insensitive)
+GET {{baseUrl}}/api/drones?search=matrix
+Authorization: Bearer {{token}}
+
+### Search - No Results
+GET {{baseUrl}}/api/drones?search=NONEXISTENT-DRONE-XYZ
+Authorization: Bearer {{token}}
+
+### Search with Pagination
+GET {{baseUrl}}/api/drones?search=IN-DJI&page=1&limit=5
+Authorization: Bearer {{token}}
+
+########################################
+# COMPLIANCE FILTER TESTS
+########################################
+
+### Filter by Compliance Status - APPROVED
+GET {{baseUrl}}/api/drones?compliance_status=APPROVED
+Authorization: Bearer {{token}}
+
+### Filter by Compliance Status - PENDING
+GET {{baseUrl}}/api/drones?compliance_status=PENDING
+Authorization: Bearer {{token}}
+
+### Filter by Compliance Status - REJECTED
+GET {{baseUrl}}/api/drones?compliance_status=REJECTED
+Authorization: Bearer {{token}}
+
+### Filter - Non-existent Status
+GET {{baseUrl}}/api/drones?compliance_status=INVALID_STATUS
+Authorization: Bearer {{token}}
+
+########################################
+# COMBINED FILTER TESTS
+########################################
+
+### Search + Compliance Filter
+GET {{baseUrl}}/api/drones?search=IN-DJI&compliance_status=APPROVED
+Authorization: Bearer {{token}}
+
+### Search + Compliance Filter + Pagination
+GET {{baseUrl}}/api/drones?search=matrix&compliance_status=PENDING&page=1&limit=10
+Authorization: Bearer {{token}}
+
+### All Filters Combined
+GET {{baseUrl}}/api/drones?search=IN&compliance_status=APPROVED&page=2&limit=15
+Authorization: Bearer {{token}}
+
+########################################
+# SOFT DELETE PROTECTION TESTS
+########################################
+
+### Verify Soft Deleted Drones Not Returned
+GET {{baseUrl}}/api/drones
+Authorization: Bearer {{token}}
+
+### Soft Delete Filter with Search
+GET {{baseUrl}}/api/drones?search=deleted&compliance_status=APPROVED
+Authorization: Bearer {{token}}
+
+########################################
+# AUTHORIZATION TESTS
+########################################
+
+### Unauthorized Access - Missing Token
+GET {{baseUrl}}/api/drones
+
+### Unauthorized Access - Invalid Token
+GET {{baseUrl}}/api/drones
+Authorization: Bearer invalid-token-12345
+
+### Unauthorized Access - Malformed Header
+GET {{baseUrl}}/api/drones
+Authorization: InvalidTokenFormat
+
+########################################
+# EDGE CASES
+########################################
+
+### Edge Case - Page 0 (Should Default to 1)
+GET {{baseUrl}}/api/drones?page=0&limit=10
+Authorization: Bearer {{token}}
+
+### Edge Case - Negative Page
+GET {{baseUrl}}/api/drones?page=-5&limit=10
+Authorization: Bearer {{token}}
+
+### Edge Case - Limit 0 (Should Use Min)
+GET {{baseUrl}}/api/drones?page=1&limit=0
+Authorization: Bearer {{token}}
+
+### Edge Case - Negative Limit
+GET {{baseUrl}}/api/drones?page=1&limit=-20
+Authorization: Bearer {{token}}
+
+### Edge Case - Very Large Page Number
+GET {{baseUrl}}/api/drones?page=99999&limit=10
+Authorization: Bearer {{token}}
+
+### Edge Case - Empty Search String
+GET {{baseUrl}}/api/drones?search=
+Authorization: Bearer {{token}}
+
+### Edge Case - Search with Special Characters
+GET {{baseUrl}}/api/drones?search=%SPECIAL%
+Authorization: Bearer {{token}}
+
+### Edge Case - Search with SQL Keywords
+GET {{baseUrl}}/api/drones?search=DROP TABLE
+Authorization: Bearer {{token}}
+
+########################################
+# RESPONSE VALIDATION
+########################################
+
+### Verify Response Structure
+GET {{baseUrl}}/api/drones?page=1&limit=5
+Authorization: Bearer {{token}}
+
+### Verify Pagination Metadata
+GET {{baseUrl}}/api/drones?page=1&limit=3
+Authorization: Bearer {{token}}
+
+### Verify Data Array
+GET {{baseUrl}}/api/drones
+Authorization: Bearer {{token}}
+
+### GET PILOTS
+GET http://localhost:3000/api/pilots
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGVfaWQiOjEsInJvbGUiOiJzdXBlcmFkbWluIiwiaWF0IjoxNzcxODQyMzAyLCJleHAiOjE3NzE4NDk1MDJ9.YqbQa8K1LjcUYT_2ZmW9sWzUklJRdga0UgBd_6ORWJs
+
+
+### LOGIN
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+
+### DOWNLOAD QR
+GET http://localhost:3000/api/drones/1/qr
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGVfaWQiOjEsInJvbGUiOiJzdXBlcmFkbWluIiwiaWF0IjoxNzcxODQyMzAyLCJleHAiOjE3NzE4NDk1MDJ9.YqbQa8K1LjcUYT_2ZmW9sWzUklJRdga0UgBd_6ORWJs
+
+
+### SOFT DELETE DRONE
+PUT http://localhost:3000/api/drones/1/delete
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGVfaWQiOjEsInJvbGUiOiJzdXBlcmFkbWluIiwiaWF0IjoxNzcxODUwODMyLCJleHAiOjE3NzE4NTgwMzJ9.WrlNDGJYnFqv9tSU5CqKfEmai0sJjZqPhPyli_FA-gY
+Content-Type: application/json
+
+
+### SOFT DELETE AS SUPERADMIN
+PUT http://localhost:3000/api/drones/1/delete
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGVfaWQiOjEsInJvbGUiOiJzdXBlcmFkbWluIiwiaWF0IjoxNzcxOTA5MTA4LCJleHAiOjE3NzE5MTYzMDh9.KpjXYrool4y1vdWu9B199_Hh49hYbcrXBxOK0yvtdF8
+Content-Type: application/json
+
+### LOGIN AGAIN
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+
+### TRY DELETE AS SUPPORT STAFF
+PUT http://localhost:3000/api/drones/1/delete
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MSwidXNlcm5hbWUiOiJhZG1pbiIsInJvbGVfaWQiOjQsInJvbGUiOiJzdXBwb3J0X3N0YWZmIiwiaWF0IjoxNzcxOTA5MzI5LCJleHAiOjE3NzE5MTY1Mjl9.eO1iuqBlje-s2cxsv7pr_Ah-3L1fpboU7xq66SuAYYY
+Content-Type: application/json
+
+### LOGIN AS SUPERADMIN
+
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "username": "superadmin_user",
+  "password": "Admin@123"
+}
+
+### LOGIN AS AUDITOR
+
+
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "username": "auditor_user",
+  "password": "Admin@123"
+}
+
+### GET AUDIT LOGS AS SUPERADMIN
+
+GET http://localhost:3000/api/audit-logs
+Authorization: Bearere eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwidXNlcm5hbWUiOiJzdXBlcmFkbWluX3VzZXIiLCJyb2xlX2lkIjoxLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MTkzNDYxOCwiZXhwIjoxNzcxOTQxODE4fQ.NYQK09BbpuXQpWTaXRlstDliCHpyJV3uo8fhPopi6bA
+
+###
+POST http://localhost:3000/auth/login
+Content-Type: application/json
+
+{
+  "username": "superadmin_user",
+  "password": "Admin@123"
+}
+
+
+###
+GET http://localhost:3000/api/analytics
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwidXNlcm5hbWUiOiJzdXBlcmFkbWluX3VzZXIiLCJyb2xlX2lkIjoxLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MjAxNDM2OSwiZXhwIjoxNzcyMDIxNTY5fQ.y6DMmPmzL5KUHYYgRkAmbpNegSfdSE-TalQa9TtNyFI
+
+###
+POST http://localhost:3000/api/drones
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwidXNlcm5hbWUiOiJzdXBlcmFkbWluX3VzZXIiLCJyb2xlX2lkIjoxLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MjA4NzMxOCwiZXhwIjoxNzcyMDk0NTE4fQ.MDcWqczg3U9RczNRjuIsJS8mQ_lasjlHHKh9FV1_i2A
+Content-Type: application/json
+
+{
+  "model_name": "X4",
+  "manufacture_date": "2026-02-26",
+  "production_batch": "B01",
+
+  "serial_number": "SN-X4-009",
+  "firmware_version": "FW-1.0.3",
+  "config_version": "CFG-A1",
+  "status": "active",
+
+  "uin": "UIN-X4-2026-009",
+  "uas_model_name": "X4 Surveillance UAV",
+  "uas_class": "Small",
+  "category": "UAS",
+  "sub_category": "Rotorcraft",
+  "all_up_weight": "2.7",
+
+  "dgca_issued_date": "2026-02-20",
+  "dgca_owner_name": "Wingspann Global Pvt Ltd",
+  "dgca_owner_state": "Karnataka",
+  "registry_status": "active",
+
+  "compliance_status": "pending",
+
+  "airworthiness_certificate": "AWC-009",
+  "safety_inspection_date": "2026-02-25",
+
+  "pilot_id": 3
+}
+
+### FDR DATA
+POST http://localhost:3000/api/fdr
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwidXNlcm5hbWUiOiJzdXBlcmFkbWluX3VzZXIiLCJyb2xlX2lkIjoxLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MjM0MjEyNSwiZXhwIjoxNzcyMzQ5MzI1fQ.Og7kbah3IDYqpwok_8invoVH8pBqFBr6LIIdEUklYsM
+Content-Type: application/json
+
+{
+  "drone_id": 37,
+  "pilot_id": 3,
+  "flight_start": "2026-03-01 10:00:00",
+  "flight_end": "2026-03-01 10:30:00",
+  "max_altitude": 120,
+  "max_speed": 45,
+  "total_distance": 8.5,
+  "battery_start": 100,
+  "battery_end": 60,
+  "geofence_breach": false,
+  "emergency_flag": false,
+  "crash_detected": false
+}
+
+### GET FDR DATA
+GET http://localhost:3000/api/fdr/drone/37
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwidXNlcm5hbWUiOiJzdXBlcmFkbWluX3VzZXIiLCJyb2xlX2lkIjoxLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MjM0MjEyNSwiZXhwIjoxNzcyMzQ5MzI1fQ.Og7kbah3IDYqpwok_8invoVH8pBqFBr6LIIdEUklYsM
+
+### TEST ANALYTICS 
+GET http://localhost:3000/api/analytics/fdr-stats
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6MiwidXNlcm5hbWUiOiJzdXBlcmFkbWluX3VzZXIiLCJyb2xlX2lkIjoxLCJyb2xlIjoic3VwZXJhZG1pbiIsImlhdCI6MTc3MjM0MjEyNSwiZXhwIjoxNzcyMzQ5MzI1fQ.Og7kbah3IDYqpwok_8invoVH8pBqFBr6LIIdEUklYsM

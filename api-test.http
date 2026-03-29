@@ -1,0 +1,8 @@
+POST http://localhost:3000/api/drones
+Content-Type: application/json
+
+{
+  "manufacturer_id": 1,
+  "model_name": "X4",
+  "manufacture_date": "2026-01-15"
+}
